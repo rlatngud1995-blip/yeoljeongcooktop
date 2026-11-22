@@ -1,1088 +1,196 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SERVICES, SERVICE_MAP } from "../../../../../lib/services";
+import { GUIDE_MAP } from "../../../../../lib/guides";
+import { REGION_FULL, districtPath, findDistrict, nearbyDistricts } from "../../../../../lib/regions";
+import { districtContent } from "../../../../../lib/content";
+import { COMPANY, PHONE, SITE_URL } from "../../../../../lib/site";
+import { CallBar, ContactButtons, Crumbs, CtaBox, JsonLd, SubFooter, SubHeader } from "../../../../../components/Chrome";
 
-import {
-  nationwideRegions,
-} from "../../../../data/regions";
+type Params = Promise<{ service: string; region: string; district: string }>;
 
-/* =====================================
-   열정쿡탑 기본 정보
-===================================== */
+// 한글 시·군·구 주소라 빌드 때 미리 만들지 않고, 처음 요청될 때 만든 뒤 하루 동안 저장해 둡니다.
+export const revalidate = 86400;
 
-const COMPANY =
-  "열정쿡탑";
-
-const SITE_URL =
-  "https://www.yeoljeongcooktop.com";
-
-const PHONE =
-  "01094134686";
-
-const PHONE_DISPLAY =
-  "010-9413-4686";
-
-/* =====================================
-   서비스 정보 + 사진
-===================================== */
-
-const services = {
-  "built-in-cooktop": {
-    title:
-      "빌트인 쿡탑 교체",
-
-    shortTitle:
-      "빌트인쿡탑교체",
-
-    image:
-      "/IMG_1338.jpeg",
-
-    description:
-      "기존 빌트인 쿡탑 철거부터 신규 제품 설치까지 현장 규격에 맞춰 작업합니다.",
-  },
-
-  "gas-cooktop": {
-    title:
-      "가스쿡탑 교체",
-
-    shortTitle:
-      "가스쿡탑교체",
-
-    image:
-      "/IMG_1335.jpeg",
-
-    description:
-      "노후되거나 고장난 가스쿡탑을 철거하고 신규 가스쿡탑 설치를 진행합니다.",
-  },
-
-  "gas-hole-cutting": {
-    title:
-      "가스 구멍 타공",
-
-    shortTitle:
-      "가스구멍타공",
-
-    image:
-      "/IMG_1340.jpeg",
-
-    description:
-      "가스배관과 제품 설치에 필요한 주방 상판 구멍 타공 작업을 진행합니다.",
-  },
-
-  "cooktop-cutting": {
-    title:
-      "쿡탑 타공",
-
-    shortTitle:
-      "쿡탑타공",
-
-    image:
-      "/IMG_1333.jpeg",
-
-    description:
-      "신규 쿡탑 규격에 맞지 않는 기존 주방 상판을 확인하여 확장 및 타공 작업을 진행합니다.",
-  },
-
-  induction: {
-    title:
-      "인덕션 교체",
-
-    shortTitle:
-      "인덕션교체",
-
-    image:
-      "/IMG_1334.jpeg",
-
-    description:
-      "기존 쿡탑 철거 후 신규 인덕션 규격을 확인하여 교체 및 설치합니다.",
-  },
-
-  cooktop: {
-    title:
-      "쿡탑 교체",
-
-    shortTitle:
-      "쿡탑교체",
-
-    image:
-      "/IMG_1337.jpeg",
-
-    description:
-      "다양한 브랜드와 규격의 쿡탑을 현장 상황에 맞춰 철거 및 교체합니다.",
-  },
-
-  "gas-range": {
-    title:
-      "가스레인지 교체",
-
-    shortTitle:
-      "가스레인지교체",
-
-    image:
-      "/IMG_1336.jpeg",
-
-    description:
-      "기존 가스레인지 철거 후 신규 가스레인지 설치 및 마감 작업을 진행합니다.",
-  },
-} as const;
-
-type ServiceKey =
-  keyof typeof services;
-
-/* =====================================
-   지역 찾기
-===================================== */
-
-function getRegionData(
-  regionSlug: string,
-  districtName: string
-) {
-  const region =
-    nationwideRegions.find(
-      (item) =>
-        item.slug === regionSlug
-    );
-
-  if (!region) {
-    return null;
-  }
-
-  const district =
-    region.districts.find(
-      (item) =>
-        item === districtName
-    );
-
-  if (!district) {
-    return null;
-  }
-
-  return {
-    region,
-    district,
-  };
+function load(service: string, region: string, district: string) {
+  const s = SERVICE_MAP[service];
+  const found = findDistrict(region, district);
+  if (!s || !found) return null;
+  return { s, ...found, c: districtContent(s, found.region, found.district, found.local) };
 }
 
-/* =====================================
-   메타데이터
-===================================== */
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{
-    service: string;
-    region: string;
-    district: string;
-  }>;
-}) {
-  const {
-    service,
-    region,
-    district,
-  } = await params;
-
-  const currentService =
-    services[
-      service as ServiceKey
-    ];
-
-  if (!currentService) {
-    return {};
-  }
-
-  const decodedDistrict =
-    decodeURIComponent(district);
-
-  const regionData =
-    getRegionData(
-      region,
-      decodedDistrict
-    );
-
-  if (!regionData) {
-    return {};
-  }
-
-  const fullRegionName =
-    `${regionData.region.name} ${regionData.district}`;
-
-  const pageUrl =
-    `${SITE_URL}/services/${service}/${region}/${encodeURIComponent(
-      decodedDistrict
-    )}`;
-
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const p = await params;
+  const data = load(p.service, p.region, p.district);
+  if (!data) return {};
+  const { s, region, district, c } = data;
+  const url = `${SITE_URL}${districtPath(s.slug, region.slug, district)}`;
   return {
-    title:
-      `${fullRegionName} ${currentService.shortTitle} | 열정쿡탑`,
-
-    description:
-      `${fullRegionName} ${currentService.shortTitle} 전문 열정쿡탑입니다. 제품 교체, 설치, 주방 상판 타공 및 규격 변경 상담을 진행합니다.`,
-
-    alternates: {
-      canonical:
-        pageUrl,
-    },
-
-    robots: {
-      index: true,
-      follow: true,
-    },
-
+    title: { absolute: c.title },
+    description: c.description,
+    keywords: c.keywordLine,
+    alternates: { canonical: url },
     openGraph: {
       type: "website",
-
-      url:
-        pageUrl,
-
-      title:
-        `${fullRegionName} ${currentService.shortTitle} | 열정쿡탑`,
-
-      description:
-        `${fullRegionName} ${currentService.title} 상담. 쿡탑 교체와 주방 상판 타공을 전문으로 진행합니다.`,
-
-      images: [
-        {
-          url:
-            currentService.image,
-
-          alt:
-            `${fullRegionName} ${currentService.shortTitle} 열정쿡탑`,
-        },
-      ],
+      url,
+      title: c.title,
+      description: c.description,
+      images: [{ url: s.photo.src, alt: `${district} ${s.name} - ${s.photo.alt}` }],
     },
   };
 }
 
-/* =====================================
-   지역 상세 페이지
-===================================== */
+export default async function DistrictPage({ params }: { params: Params }) {
+  const p = await params;
+  const data = load(p.service, p.region, p.district);
+  if (!data) notFound();
+  const { s, region, district, local, c } = data;
+  const fullRegion = `${region.name} ${district}`;
+  const sms = `지역: ${fullRegion}\n서비스: ${s.name}`;
+  const nearby = nearbyDistricts(region, district);
+  const url = `${SITE_URL}${districtPath(s.slug, region.slug, district)}`;
 
-export default async function DistrictPage({
-  params,
-}: {
-  params: Promise<{
-    service: string;
-    region: string;
-    district: string;
-  }>;
-}) {
-  const {
-    service,
-    region,
-    district,
-  } = await params;
-
-  const currentService =
-    services[
-      service as ServiceKey
-    ];
-
-  if (!currentService) {
-    notFound();
-  }
-
-  const decodedDistrict =
-    decodeURIComponent(
-      district
-    );
-
-  const regionData =
-    getRegionData(
-      region,
-      decodedDistrict
-    );
-
-  if (!regionData) {
-    notFound();
-  }
-
-  const regionName =
-    regionData.region.name;
-
-  const districtName =
-    regionData.district;
-
-  const fullRegionName =
-    `${regionName} ${districtName}`;
+  const serviceLd = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: `${fullRegion} ${s.name}`,
+    serviceType: s.name,
+    description: c.description,
+    url,
+    areaServed: {
+      "@type": "AdministrativeArea",
+      name: `${REGION_FULL[region.slug] ?? region.name} ${district}`,
+    },
+    provider: { "@type": "HomeAndConstructionBusiness", name: COMPANY, telephone: PHONE, "@id": `${SITE_URL}/#business` },
+  };
+  const faqLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: c.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  };
 
   return (
-    <main
-      style={{
-        minHeight:
-          "100vh",
-
-        background:
-          "#f7f7f7",
-
-        color:
-          "#171717",
-      }}
-    >
-      {/* =====================================
-          HEADER
-      ====================================== */}
-
-      <header
-        style={{
-          position:
-            "sticky",
-
-          top: 0,
-
-          zIndex:
-            100,
-
-          background:
-            "#111",
-
-          padding:
-            "15px 18px",
-        }}
-      >
-        <div
-          style={{
-            maxWidth:
-              "1100px",
-
-            margin:
-              "0 auto",
-
-            display:
-              "flex",
-
-            alignItems:
-              "center",
-
-            justifyContent:
-              "space-between",
-
-            gap:
-              "15px",
-          }}
-        >
-          <Link
-            href="/"
-            style={{
-              color:
-                "#fff",
-
-              textDecoration:
-                "none",
-
-              fontSize:
-                "20px",
-
-              fontWeight:
-                900,
-            }}
-          >
-            🔥 {COMPANY}
-          </Link>
-
-          <a
-            href={`tel:${PHONE}`}
-            style={{
-              background:
-                "#ff5a1f",
-
-              color:
-                "#fff",
-
-              padding:
-                "10px 15px",
-
-              borderRadius:
-                "999px",
-
-              textDecoration:
-                "none",
-
-              fontWeight:
-                900,
-
-              fontSize:
-                "13px",
-            }}
-          >
-            ☎ 전화상담
-          </a>
-        </div>
-      </header>
-
-      {/* =====================================
-          지역 + 서비스 대표사진
-      ====================================== */}
-
-      <section
-        style={{
-          background:
-            "#111",
-
-          color:
-            "#fff",
-
-          padding:
-            "35px 18px 55px",
-        }}
-      >
-        <div
-          style={{
-            width:
-              "100%",
-
-            maxWidth:
-              "1080px",
-
-            margin:
-              "0 auto",
-          }}
-        >
-          {/* 사진 */}
-
-          <div
-            style={{
-              width:
-                "100%",
-
-              height:
-                "clamp(250px,55vw,520px)",
-
-              borderRadius:
-                "22px",
-
-              overflow:
-                "hidden",
-
-              background:
-                "#222",
-
-              marginBottom:
-                "30px",
-
-              boxShadow:
-                "0 20px 50px rgba(0,0,0,0.25)",
-            }}
-          >
-            <img
-              src={
-                currentService.image
-              }
-
-              alt={`${fullRegionName} ${currentService.shortTitle}`}
-
-              style={{
-                width:
-                  "100%",
-
-                height:
-                  "100%",
-
-                objectFit:
-                  "cover",
-
-                display:
-                  "block",
-              }}
-            />
+    <main>
+      <SubHeader />
+      <section className="page-hero">
+        <div className="wrap">
+          <Crumbs
+            items={[
+              { name: s.name, href: `/services/${s.slug}` },
+              { name: region.name, href: `/area/${region.slug}` },
+              { name: district },
+            ]}
+          />
+          <div className="page-hero-img">
+            <img src={s.photo.src} alt={`${district} ${s.name} - ${s.photo.alt}`} />
           </div>
-
-          {/* 지역 배지 */}
-
-          <span
-            style={{
-              display:
-                "inline-block",
-
-              background:
-                "#ff5a1f",
-
-              borderRadius:
-                "999px",
-
-              padding:
-                "7px 14px",
-
-              fontWeight:
-                900,
-
-              fontSize:
-                "13px",
-
-              marginBottom:
-                "18px",
-            }}
-          >
-            {fullRegionName} 출장 상담
-          </span>
-
-          {/* 제목 */}
-
-          <h1
-            style={{
-              margin:
-                0,
-
-              fontSize:
-                "clamp(33px,7vw,55px)",
-
-              lineHeight:
-                1.15,
-
-              letterSpacing:
-                "-2px",
-
-              fontWeight:
-                950,
-            }}
-          >
-            {districtName}
-            <br />
-
-            <strong
-              style={{
-                color:
-                  "#ff5a1f",
-              }}
-            >
-              {
-                currentService.shortTitle
-              }
-            </strong>
+          <span className="badge">{fullRegion} 출장 상담</span>
+          <h1>
+            {c.h1}
+            <small>{c.h1Sub}</small>
           </h1>
-
-          <p
-            style={{
-              maxWidth:
-                "760px",
-
-              margin:
-                "22px 0 0",
-
-              color:
-                "#ddd",
-
-              fontSize:
-                "16px",
-
-              lineHeight:
-                1.85,
-            }}
-          >
-            {fullRegionName} 지역의{" "}
-            {currentService.title} 상담을
-            진행합니다. 기존 제품 규격과
-            주방 상판 타공 사이즈를
-            확인하여 현장에 맞는 작업을
-            안내합니다.
-          </p>
-
-          <a
-            href={`tel:${PHONE}`}
-            style={{
-              display:
-                "inline-block",
-
-              marginTop:
-                "25px",
-
-              background:
-                "#ff5a1f",
-
-              color:
-                "#fff",
-
-              textDecoration:
-                "none",
-
-              borderRadius:
-                "12px",
-
-              padding:
-                "15px 22px",
-
-              fontWeight:
-                900,
-
-              fontSize:
-                "16px",
-            }}
-          >
-            ☎ {PHONE_DISPLAY}
-          </a>
+          <p className="lead">{c.lead}</p>
+          <ContactButtons smsExtra={sms} />
         </div>
       </section>
 
-      {/* =====================================
-          서비스 설명
-      ====================================== */}
-
-      <section
-        style={{
-          maxWidth:
-            "1050px",
-
-          margin:
-            "0 auto",
-
-          padding:
-            "50px 18px 20px",
-        }}
-      >
-        <div
-          style={{
-            background:
-              "#fff",
-
-            borderRadius:
-              "20px",
-
-            padding:
-              "28px",
-
-            border:
-              "1px solid #ececec",
-
-            boxShadow:
-              "0 8px 30px rgba(0,0,0,0.035)",
-          }}
-        >
-          <span
-            style={{
-              color:
-                "#ff5a1f",
-
-              fontSize:
-                "13px",
-
-              fontWeight:
-                900,
-            }}
-          >
-            SERVICE
-          </span>
-
-          <h2
-            style={{
-              margin:
-                "8px 0 15px",
-
-              fontSize:
-                "27px",
-
-              letterSpacing:
-                "-1px",
-            }}
-          >
-            {fullRegionName}{" "}
-            {currentService.title}
-          </h2>
-
-          <p
-            style={{
-              color:
-                "#555",
-
-              lineHeight:
-                1.9,
-
-              margin:
-                0,
-
-              fontSize:
-                "16px",
-            }}
-          >
-            {
-              currentService.description
-            }
-            {" "}
-
-            {districtName} 지역에서 기존
-            제품과 신규 제품의 규격이
-            다를 경우 상판 상태와 타공
-            크기를 확인한 뒤 확장 또는
-            추가 타공이 필요한지
-            안내합니다.
-          </p>
-        </div>
-      </section>
-
-      {/* =====================================
-          상담 준비사항
-      ====================================== */}
-
-      <section
-        style={{
-          maxWidth:
-            "1050px",
-
-          margin:
-            "0 auto",
-
-          padding:
-            "5px 18px 20px",
-        }}
-      >
-        <div
-          style={{
-            background:
-              "#fff",
-
-            borderRadius:
-              "20px",
-
-            padding:
-              "28px",
-
-            border:
-              "1px solid #ececec",
-          }}
-        >
-          <h2
-            style={{
-              margin:
-                "0 0 20px",
-
-              fontSize:
-                "25px",
-
-              letterSpacing:
-                "-1px",
-            }}
-          >
-            상담 전 준비해주세요
-          </h2>
-
-          <div
-            style={{
-              display:
-                "grid",
-
-              gap:
-                "11px",
-            }}
-          >
-            {[
-              "현재 설치된 쿡탑 전체 사진",
-              "기존 제품 모델명 또는 제품명",
-              "새로 설치할 제품 모델명",
-              "기존 상판 타공 사이즈",
-              "설치 지역 및 현장 주소",
-            ].map(
-              (
-                item,
-                index
-              ) => (
-                <div
-                  key={
-                    item
-                  }
-                  style={{
-                    display:
-                      "flex",
-
-                    alignItems:
-                      "center",
-
-                    gap:
-                      "12px",
-
-                    background:
-                      "#f7f7f7",
-
-                    borderRadius:
-                      "12px",
-
-                    padding:
-                      "15px",
-                  }}
-                >
-                  <strong
-                    style={{
-                      minWidth:
-                        "28px",
-
-                      color:
-                        "#ff5a1f",
-                    }}
-                  >
-                    {index + 1}
-                  </strong>
-
-                  <span
-                    style={{
-                      fontWeight:
-                        700,
-
-                      lineHeight:
-                        1.5,
-                    }}
-                  >
-                    {item}
-                  </span>
-                </div>
-              )
-            )}
+      <div className="wrap">
+        <section className="block">
+          <div className="card">
+            <span className="eyebrow">LOCAL</span>
+            <h2>{district} 현장 이야기</h2>
+            <p>
+              {c.localNote} {local[0]}, {local[1]}, {local[2]} 등 {district} 전 지역에서 {s.name} 상담을 받고 있습니다.
+            </p>
+            <div className="chips">
+              {c.keywordLine.map((k) => (
+                <span key={k}>{k}</span>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* =====================================
-          다른 서비스
-      ====================================== */}
+        <section className="block">
+          <div className="card">
+            <h2>{district}에서 이런 문의가 많아요</h2>
+            <ul>
+              {c.situations.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="card">
+            <h2>상담 전 준비해 주세요</h2>
+            <ol>
+              {c.checklist.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ol>
+            <p style={{ marginTop: 12 }}>
+              작업 순서와 비용이 달라지는 요인은 <Link href={`/services/${s.slug}`}>{s.name} 안내</Link>에 자세히 정리해 두었습니다.
+            </p>
+          </div>
+        </section>
 
-      <section
-        style={{
-          maxWidth:
-            "1050px",
+        <section className="block faq">
+          <span className="eyebrow">FAQ</span>
+          <h2>{district} {s.name} 자주 묻는 질문</h2>
+          {c.faq.map((f) => (
+            <details key={f.q}>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </section>
 
-          margin:
-            "0 auto",
+        <section className="block">
+          <h2>{district} 다른 시공</h2>
+          <div className="svc-list">
+            {SERVICES.filter((o) => o.slug !== s.slug).map((o) => (
+              <Link key={o.slug} href={districtPath(o.slug, region.slug, district)}>
+                <strong>
+                  {district} {o.name}
+                </strong>
+                <span>{o.keywords.slice(1, 3).join(" · ")}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
 
-          padding:
-            "5px 18px 120px",
-        }}
-      >
-        <div
-          style={{
-            background:
-              "#fff",
-
-            borderRadius:
-              "20px",
-
-            padding:
-              "28px",
-
-            border:
-              "1px solid #ececec",
-          }}
-        >
-          <h2
-            style={{
-              margin:
-                "0 0 20px",
-
-              fontSize:
-                "25px",
-
-              letterSpacing:
-                "-1px",
-            }}
-          >
-            {districtName} 다른 쿡탑 서비스
+        <section className="block">
+          <h2>
+            {region.name} 인근 {s.name}
           </h2>
-
-          <div
-            style={{
-              display:
-                "grid",
-
-              gridTemplateColumns:
-                "repeat(auto-fit,minmax(150px,1fr))",
-
-              gap:
-                "12px",
-            }}
-          >
-            {Object.entries(
-              services
-            ).map(
-              (
-                [
-                  slug,
-                  item,
-                ]
-              ) => (
-                <Link
-                  key={
-                    slug
-                  }
-
-                  href={`/services/${slug}/${region}/${encodeURIComponent(
-                    districtName
-                  )}`}
-
-                  style={{
-                    overflow:
-                      "hidden",
-
-                    borderRadius:
-                      "14px",
-
-                    textDecoration:
-                      "none",
-
-                    color:
-                      "#222",
-
-                    background:
-                      slug === service
-                        ? "#fff2ec"
-                        : "#f7f7f7",
-
-                    border:
-                      slug === service
-                        ? "1px solid #ffb89d"
-                        : "1px solid #ededed",
-                  }}
-                >
-                  <div
-                    style={{
-                      width:
-                        "100%",
-
-                      height:
-                        "120px",
-
-                      overflow:
-                        "hidden",
-                    }}
-                  >
-                    <img
-                      src={
-                        item.image
-                      }
-
-                      alt={
-                        item.title
-                      }
-
-                      style={{
-                        width:
-                          "100%",
-
-                        height:
-                          "100%",
-
-                        objectFit:
-                          "cover",
-
-                        display:
-                          "block",
-                      }}
-                    />
-                  </div>
-
-                  <div
-                    style={{
-                      padding:
-                        "14px 10px",
-
-                      textAlign:
-                        "center",
-
-                      fontSize:
-                        "14px",
-
-                      fontWeight:
-                        800,
-                    }}
-                  >
-                    {
-                      item.title
-                    }
-                  </div>
-                </Link>
-              )
-            )}
+          <div className="link-grid">
+            {nearby.map((d) => (
+              <Link key={d} href={districtPath(s.slug, region.slug, d)}>
+                {d}
+              </Link>
+            ))}
+            <Link href={`/area/${region.slug}`}>{region.name} 전체</Link>
           </div>
+        </section>
 
-          <div
-            style={{
-              marginTop:
-                "25px",
-            }}
-          >
-            <Link
-              href={`/services/${service}`}
-              style={{
-                color:
-                  "#555",
-
-                textDecoration:
-                  "none",
-
-                fontWeight:
-                  800,
-              }}
-            >
-              ← 전국{" "}
-              {
-                currentService.title
-              }{" "}
-              지역 보기
-            </Link>
+        <section className="block">
+          <h2>도움이 되는 글</h2>
+          <div className="svc-list">
+            {s.guides.map((g) => (
+              <Link key={g} href={`/guide/${g}`}>
+                <strong>{GUIDE_MAP[g].title}</strong>
+                <span>{GUIDE_MAP[g].description.slice(0, 60)}…</span>
+              </Link>
+            ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* =====================================
-          하단 고정 상담
-      ====================================== */}
-
-      <div
-        style={{
-          position:
-            "fixed",
-
-          bottom:
-            0,
-
-          left:
-            0,
-
-          right:
-            0,
-
-          zIndex:
-            999,
-
-          background:
-            "#111",
-
-          padding:
-            "11px 14px calc(11px + env(safe-area-inset-bottom))",
-        }}
-      >
-        <a
-          href={`tel:${PHONE}`}
-          style={{
-            display:
-              "block",
-
-            maxWidth:
-              "700px",
-
-            margin:
-              "0 auto",
-
-            padding:
-              "14px",
-
-            background:
-              "#ff5a1f",
-
-            color:
-              "#fff",
-
-            textDecoration:
-              "none",
-
-            textAlign:
-              "center",
-
-            borderRadius:
-              "12px",
-
-            fontWeight:
-              900,
-          }}
-        >
-          ☎ {districtName}{" "}
-          {currentService.shortTitle} 상담
-        </a>
+        <CtaBox smsExtra={sms} />
       </div>
+
+      <SubFooter />
+      <CallBar smsExtra={sms} />
+      <JsonLd data={serviceLd} />
+      <JsonLd data={faqLd} />
     </main>
   );
 }

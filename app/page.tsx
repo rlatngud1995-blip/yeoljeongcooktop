@@ -3,93 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 
-/* =====================================
-   열정쿡탑 기본 정보
-===================================== */
-
-const COMPANY = "열정쿡탑";
-
-const PHONE = "01094134686";
-const PHONE_DISPLAY = "010-9413-4686";
-
-/* =====================================
-   서비스 카테고리
-===================================== */
-
-const services = [
-  {
-    slug: "built-in-cooktop",
-    title: "빌트인 쿡탑 교체",
-    desc: "노후되거나 고장난 빌트인 쿡탑을 현장 규격에 맞춰 교체합니다.",
-    image: "/IMG_1338.jpeg",
-  },
-
-  {
-    slug: "gas-cooktop",
-    title: "가스쿡탑 교체",
-    desc: "기존 가스쿡탑 철거부터 새 제품 설치까지 깔끔하게 진행합니다.",
-    image: "/IMG_1335.jpeg",
-  },
-
-  {
-    slug: "gas-hole-cutting",
-    title: "가스 구멍 타공",
-    desc: "가스배관과 제품 설치를 위해 필요한 상판 구멍 타공 작업을 진행합니다.",
-    image: "/IMG_1340.jpeg",
-  },
-
-  {
-    slug: "cooktop-cutting",
-    title: "쿡탑 타공",
-    desc: "신규 쿡탑 규격에 맞춰 주방 상판 확장 및 타공 작업을 진행합니다.",
-    image: "/IMG_1333.jpeg",
-  },
-
-  {
-    slug: "induction",
-    title: "인덕션 교체",
-    desc: "기존 쿡탑 철거 후 인덕션 설치 및 규격 확인을 진행합니다.",
-    image: "/IMG_1334.jpeg",
-  },
-
-  {
-    slug: "cooktop",
-    title: "쿡탑 교체",
-    desc: "다양한 브랜드와 규격의 쿡탑을 현장 상황에 맞춰 교체합니다.",
-    image: "/IMG_1337.jpeg",
-  },
-
-  {
-    slug: "gas-range",
-    title: "가스레인지 교체",
-    desc: "기존 가스레인지 철거 후 신규 가스레인지로 교체합니다.",
-    image: "/IMG_1336.jpeg",
-  },
-];
-
-/* =====================================
-   전국 지역
-===================================== */
-
-const regions = [
-  "서울",
-  "경기",
-  "인천",
-  "부산",
-  "대구",
-  "광주",
-  "대전",
-  "울산",
-  "세종",
-  "강원",
-  "충북",
-  "충남",
-  "전북",
-  "전남",
-  "경북",
-  "경남",
-  "제주",
-];
+import { COMPANY, PHONE, PHONE_DISPLAY, smsHref } from "../lib/site";
+import { SERVICES } from "../lib/services";
+import { GUIDES } from "../lib/guides";
+import { REGIONS } from "../lib/regions";
 
 export default function Home() {
   const [menuOpen, setMenuOpen] =
@@ -133,8 +50,12 @@ export default function Home() {
               서비스
             </Link>
 
-            <Link href="#regions">
+            <Link href="/area">
               출장지역
+            </Link>
+
+            <Link href="/guide">
+              가이드
             </Link>
 
             <Link href="#process">
@@ -171,29 +92,17 @@ export default function Home() {
           </h1>
 
           <p className="hero-description">
-            빌트인쿡탑 · 가스쿡탑 ·
-            인덕션 · 가스레인지
+            빌트인 쿡탑 · 가스쿡탑 ·
+            인덕션·전기레인지 · 가스레인지
             <br />
             교체와 주방 상판 타공을
             전문으로 진행합니다.
           </p>
 
           <div className="hero-keywords">
-            <span>
-              빌트인쿡탑교체
-            </span>
-
-            <span>
-              가스쿡탑교체
-            </span>
-
-            <span>
-              쿡탑타공
-            </span>
-
-            <span>
-              인덕션교체
-            </span>
+            {["빌트인쿡탑교체", "가스쿡탑교체", "인덕션교체", "가스레인지교체", "쿡탑타공"].map((k) => (
+              <span key={k}>{k}</span>
+            ))}
           </div>
 
           <div className="hero-buttons">
@@ -204,12 +113,12 @@ export default function Home() {
               ☎ 전화 상담
             </a>
 
-            <Link
-              href="#services"
+            <a
+              href={smsHref()}
               className="secondary-button"
             >
-              시공 항목 보기
-            </Link>
+              📷 문자로 사진 견적
+            </a>
           </div>
         </div>
       </section>
@@ -285,7 +194,7 @@ export default function Home() {
         </div>
 
         <div className="service-grid">
-          {services.map(
+          {SERVICES.map(
             (service) => (
               <Link
                 href={`/services/${service.slug}`}
@@ -294,19 +203,19 @@ export default function Home() {
               >
                 <div className="service-image-wrap">
                   <img
-                    src={service.image}
-                    alt={`${service.title} 열정쿡탑`}
+                    src={service.photo.src}
+                    alt={service.photo.alt}
                     className="service-image"
                   />
                 </div>
 
                 <div className="service-content">
                   <h3>
-                    {service.title}
+                    {service.name}
                   </h3>
 
                   <p>
-                    {service.desc}
+                    {service.summary}
                   </p>
 
                   <span className="more">
@@ -343,16 +252,15 @@ export default function Home() {
         </div>
 
         <div className="region-grid">
-          {regions.map(
-            (region) => (
-              <div
-                key={region}
-                className="region-button"
-              >
-                {region}
-              </div>
-            )
-          )}
+          {REGIONS.map((region) => (
+            <Link
+              key={region.slug}
+              href={`/area/${region.slug}`}
+              className="region-button"
+            >
+              {region.name}
+            </Link>
+          ))}
         </div>
 
         <p className="region-notice">
@@ -432,6 +340,27 @@ export default function Home() {
               상태를 최종 확인합니다.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* =====================================
+          GUIDE
+      ====================================== */}
+
+      <section className="section">
+        <div className="section-heading">
+          <span>GUIDE</span>
+
+          <h2>교체 전에 읽어 보세요</h2>
+        </div>
+
+        <div className="svc-list">
+          {GUIDES.map((g) => (
+            <Link key={g.slug} href={`/guide/${g.slug}`}>
+              <strong>{g.title}</strong>
+              <span>{g.description}</span>
+            </Link>
+          ))}
         </div>
       </section>
 
