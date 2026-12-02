@@ -1242,3 +1242,11 @@ main {
   .sub-nav a:not(.sub-call) { display: none; }
 }
 .region-button { text-decoration: none; color: #fff; }
+
+/* 지역 페이지 요약 (2026-12) */
+.summary-list { display: grid; gap: 10px; margin: 12px 0 0; }
+.summary-list div { display: grid; grid-template-columns: 7.5em 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(0,0,0,.08); }
+.summary-list dt { font-weight: 700; }
+.summary-list dd { margin: 0; }
+.local-note { margin: 10px 0 0; font-size: 15px; opacity: .85; }
+@media (max-width: 560px) { .summary-list div { grid-template-columns: 1fr; gap: 2px; } }

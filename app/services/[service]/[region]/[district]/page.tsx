@@ -70,6 +70,55 @@ export default async function DistrictPage({ params }: { params: Params }) {
     mainEntity: c.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
 
+  const localBlock = (
+    <section className="block" key="local">
+      <div className="card">
+        <span className="eyebrow">LOCAL</span>
+        <h2>{c.localTitle}</h2>
+        {c.localParas.map((t) => (
+          <p key={t}>{t}</p>
+        ))}
+        <div className="chips">
+          {c.keywordLine.map((k) => (
+            <span key={k}>{k}</span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+  const situBlock = (
+    <section className="block" key="situ">
+      <div className="card">
+        <h2>{c.situTitle}</h2>
+        <ul>
+          {c.situations.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+  const checkBlock = (
+    <section className="block" key="check">
+      <div className="card">
+        <h2>{c.checkTitle}</h2>
+        <ol>
+          {c.checklist.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ol>
+        <p style={{ marginTop: 12 }}>
+          작업 순서와 비용이 달라지는 요인은 <Link href={`/services/${s.slug}`}>{s.name} 안내</Link>에 정리해 두었습니다.
+        </p>
+      </div>
+    </section>
+  );
+  const blocks = [
+    [localBlock, situBlock, checkBlock],
+    [situBlock, localBlock, checkBlock],
+    [localBlock, checkBlock, situBlock],
+  ][c.order];
+
   return (
     <main>
       <SubHeader />
@@ -86,6 +135,7 @@ export default async function DistrictPage({ params }: { params: Params }) {
             <img src={s.photo.src} alt={`${district} ${s.name} - ${s.photo.alt}`} />
           </div>
           <span className="badge">{fullRegion} 출장 상담</span>
+          <p className="local-note">{c.localNote}</p>
           <h1>
             {c.h1}
             <small>{c.h1Sub}</small>
@@ -98,40 +148,22 @@ export default async function DistrictPage({ params }: { params: Params }) {
       <div className="wrap">
         <section className="block">
           <div className="card">
-            <span className="eyebrow">LOCAL</span>
-            <h2>{district} 현장 이야기</h2>
-            <p>
-              {c.localNote} {local[0]}, {local[1]}, {local[2]} 등 {district} 전 지역에서 {s.name} 상담을 받고 있습니다.
-            </p>
-            <div className="chips">
-              {c.keywordLine.map((k) => (
-                <span key={k}>{k}</span>
+            <span className="eyebrow">SUMMARY</span>
+            <h2>
+              {district} {s.name} 한눈에 보기
+            </h2>
+            <dl className="summary-list">
+              {c.summary.map((it) => (
+                <div key={it.k}>
+                  <dt>{it.k}</dt>
+                  <dd>{it.v}</dd>
+                </div>
               ))}
-            </div>
+            </dl>
           </div>
         </section>
 
-        <section className="block">
-          <div className="card">
-            <h2>{district}에서 이런 문의가 많아요</h2>
-            <ul>
-              {c.situations.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="card">
-            <h2>상담 전 준비해 주세요</h2>
-            <ol>
-              {c.checklist.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ol>
-            <p style={{ marginTop: 12 }}>
-              작업 순서와 비용이 달라지는 요인은 <Link href={`/services/${s.slug}`}>{s.name} 안내</Link>에 자세히 정리해 두었습니다.
-            </p>
-          </div>
-        </section>
+        {blocks}
 
         <section className="block faq">
           <span className="eyebrow">FAQ</span>

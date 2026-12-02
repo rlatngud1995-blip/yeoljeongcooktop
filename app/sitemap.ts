@@ -5,7 +5,7 @@ import { REGIONS, districtPath } from "../lib/regions";
 import { SITE_URL } from "../lib/site";
 
 /** 내용을 크게 고친 날짜 — 페이지를 다시 손보면 이 날짜도 바꿔 주세요. */
-const UPDATED = new Date("2026-11-22");
+const UPDATED = new Date("2026-12-02");
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const urls: MetadataRoute.Sitemap = [
